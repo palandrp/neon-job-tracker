@@ -1,0 +1,17 @@
+name: neon-job-tracker
+services:
+  app:
+    extends:
+      file: core/deploy/compose.yaml
+      service: app
+    environment:
+      NEON_PRODUCT: product.product
+    volumes:
+      - tracker_data:/data
+  tailscale:
+    extends:
+      file: core/deploy/compose.yaml
+      service: tailscale
+volumes:
+  tracker_data:
+  tailscale_state:

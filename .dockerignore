@@ -1,0 +1,14 @@
+*
+!product/
+!product/*.py
+!static/
+!static/*.js
+!static/*.css
+!static/*.svg
+!core/
+!core/neon_core/
+!core/neon_core/*.py
+!core/static/
+!core/static/*
+!core/deploy/
+!core/deploy/Dockerfile
