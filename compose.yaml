@@ -4,6 +4,11 @@ services:
     extends:
       file: core/deploy/compose.yaml
       service: app
+    build:
+      context: .
+      dockerfile: core/deploy/Dockerfile
+      args:
+        PRODUCT_PACKAGE: product
     environment:
       NEON_PRODUCT: product.product
     volumes:
