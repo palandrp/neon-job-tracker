@@ -2,7 +2,7 @@
 from .fields import FIELDS, NUM
 SLUG = 'neon-job-tracker'
 TITLE = 'NEON // Job Tracker'
-VERSION = '2.0.4'
+VERSION = '2.0.5'
 COOKIE_PREFIX = 'neon_job_tracker'
 DB_FILENAME = 'neon-job-tracker.sqlite3'
 TIMEZONE = 'UTC'

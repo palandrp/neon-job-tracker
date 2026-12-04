@@ -58,13 +58,13 @@ function hero(){
 }
 function stats(){
   const data=[
-    ['dashboard','Registry',state.jobs.length,'Total records','#a8c9ff'],
-    ['targets','Targets',state.jobs.filter(j=>j.queue==='Targets').length,'Target jobs','#64f5df'],
-    ['pipeline','Pipeline',state.jobs.filter(active).length,'Active applications','#c7a9ff'],
-    ['check','Verify',state.jobs.filter(j=>j.queue==='Check first').length,'Require verification','#ffcf70'],
-    ['due','Due',state.jobs.filter(due).length,'Within 7 days','#c7a9ff']
+    ['dashboard','Registry',state.jobs.length,'Total records'],
+    ['targets','Targets',state.jobs.filter(j=>j.queue==='Targets').length,'Target jobs'],
+    ['pipeline','Pipeline',state.jobs.filter(active).length,'Active applications'],
+    ['check','Verify',state.jobs.filter(j=>j.queue==='Check first').length,'Require verification'],
+    ['due','Due',state.jobs.filter(due).length,'Within 7 days']
   ];
-  return `<div class="stats">${data.map(([p,l,n,s,c])=>`<button class="stat" data-nav="${attr(p)}" style="--stat-color:${c}"><div class="label">${esc(l.toUpperCase())}<span>${esc(pageIcon[p]||'•')}</span></div><strong>${String(n).padStart(2,'0')}</strong><small>${esc(s)}</small></button>`).join('')}</div>`;
+  return `<div class="stats">${data.map(([p,l,n,s])=>`<button class="stat" data-nav="${attr(p)}"><div class="label">${esc(l.toUpperCase())}<span>${esc(pageIcon[p]||'•')}</span></div><strong>${String(n).padStart(2,'0')}</strong><small>${esc(s)}</small></button>`).join('')}</div>`;
 }
 function attention(){
   const total=state.jobs.filter(due).length;
