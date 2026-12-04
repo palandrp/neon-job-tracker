@@ -26,7 +26,7 @@ body{
 .jt-wordmark strong{display:block;font:bold 22px var(--mono);letter-spacing:1px;color:var(--pink)}
 .jt-wordmark strong span{color:var(--cyan)}
 .jt-wordmark small{display:block;font:10px var(--mono);letter-spacing:2.5px;color:var(--muted)}
-.jt-brand-meta{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding-left:2px}.jt-brand-title{color:#c7d7f2;font-size:15px;line-height:1.2}.jt-brand-module{color:var(--cyan);font:700 11px var(--mono);letter-spacing:4px;text-transform:uppercase}
+.side .jt-redundant-org{display:none}
 
 .brand,.panel,.tools,.kpis,table,.row,button,input,select,textarea{font-family:var(--sans)}
 .muted{color:var(--muted)!important}
