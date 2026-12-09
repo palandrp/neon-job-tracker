@@ -44,6 +44,25 @@ class ProductTests(unittest.TestCase):
         with self.assertRaises(ValueError):import_ui.run(f,'b',lambda c:None,p['preview_token'])
         self.assertEqual(import_ui.run(f,'a',lambda c:None,p['preview_token'])['inserted'],1)
         with self.assertRaises(ValueError):import_ui.run(f,'a',lambda c:None,p['preview_token'])
+    def test_browser_import_bom_batch_with_blank_tracking_fields(self):
+        etl.import_bytes(CSV,apply=True)
+        job=self.jobs()[0]
+        with db.transaction(True) as c:domain.write_job(c,{'notes':'Keep note','pinned':1},'editor',job)
+        raw=('\ufeffcompany,title,url,queue,technology,status,notes,pinned\n'
+             'Example,Engineer,https://example.invalid/1,Targets,"Linux, Docker",,,\n'
+             'Another,Operator,https://example.invalid/2,Targets,Ansible,,,\n').encode('utf-8')
+        files=[{'name':'jobs.csv','data':base64.b64encode(raw).decode()}]
+        preview=import_ui.run(files,'a',lambda c:None)
+        self.assertEqual((preview['inserted'],preview['updated'],preview['committed']),(1,1,False))
+        self.assertEqual(len(self.jobs()),1)
+        result=import_ui.run(files,'a',lambda c:None,preview['preview_token'])
+        self.assertEqual((result['inserted'],result['updated'],result['committed']),(1,1,True))
+        old=next(j for j in self.jobs() if j['id']==job['id'])
+        self.assertEqual((old['notes'],old['pinned'],old['status'],old['technology']),('Keep note',1,'Applied','Linux, Docker'))
+        preview=import_ui.run(files,'a',lambda c:None)
+        self.assertEqual(preview['unchanged'],2)
+        self.assertEqual(import_ui.run(files,'a',lambda c:None,preview['preview_token'])['unchanged'],2)
+        self.assertEqual(len(self.jobs()),2)
     def test_bulk_rollback(self):
         etl.import_bytes(CSV,apply=True);j=self.jobs()[0]
         with self.assertRaises(Error):

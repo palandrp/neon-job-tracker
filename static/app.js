@@ -109,20 +109,59 @@ async function save(j,values){await api('/api/record',{table:'jobs',...(j?{id:j.
 function edit(j,tracking=false){if(!canWrite())return;let fs=tracking?trackingFields:sourceFields;showModal(`<div class="row"><h2>${tracking?'Track application':j?'Edit job':'New job'}</h2><button data-close>Close</button></div><form id="jt-edit"><div class="formgrid">${fs.map(k=>field(k,j||{queue:'Check first',status:'Not applied'})).join('')}</div><p class="error" id="jt-error"></p><button class="primary">Save</button></form>`);$('#jt-edit').onsubmit=async e=>{e.preventDefault();if(saving)return;saving=true;let f=e.currentTarget;try{await save(j,Object.fromEntries(new FormData(f)));modal.close();toast('Job saved')}catch(err){$('#jt-error').textContent=err.message}finally{saving=false}}}
 async function detail(j){const generation=++detailGeneration;showModal(`<div class="row"><h2>${esc(j.company)} · ${esc(j.title)}</h2><button data-close>Close</button></div><div class="tools">${link(j.url,'Apply ↗','button ghost small')}${canWrite()?`<button data-jt-edit="${attr(j.id)}" class="button ghost small">Edit listing</button><button class="button primary small" data-jt-track="${attr(j.id)}">Track application</button>`:''}${link(j.verification_url,'Verification source ↗','button ghost small')}</div><dl class="jt-details">${[...sourceFields,...trackingFields].filter(k=>k!=='url').map(k=>`<dt>${esc(labels[k])}</dt><dd>${k==='verification_url'||k==='extra_source'?link(j[k],j[k],'')||esc(j[k]||'—'):esc(j[k]??'—')}</dd>`).join('')}</dl>${state.role==='admin'?'<h3>Activity</h3><div id="jt-history">Loading…</div>':''}`);if(state.role==='admin')try{let a=await api('/api/jobs/history?id='+encodeURIComponent(j.id));if(generation===detailGeneration&&$('#jt-history'))$('#jt-history').innerHTML=a.map(r=>`<details><summary>${esc(r.at)} · ${esc(r.action)}</summary><pre>${esc(JSON.stringify({before:r.before_json?JSON.parse(r.before_json):null,after:r.after_json?JSON.parse(r.after_json):null},null,2))}</pre></details>`).join('')||'No events.'}catch(e){if(generation===detailGeneration&&$('#jt-history'))$('#jt-history').textContent=e.message}}
 async function bulk(field,value){if(!value||!selected.size)return;const items=[...selected].map(id=>find(id)).filter(Boolean).map(j=>({id:j.id,rev:j.rev}));await api('/api/jobs/bulk',{items,values:{[field]:value}});selected.clear();await refresh();toast('Jobs updated');}
-function imports(){return `${hero()}<div class="workspace"><div class="cards"><section class="job-card panel"><h3>CSV / XLSX import</h3><p class="card-desc">Upload one CSV or a workbook with a Jobs sheet. Existing application status, notes, contact, dates and pins are retained.</p><input id="jt-file" type="file" accept=".csv,.tsv,.xlsx"><small>${batch?.name?esc(batch.name):'No file selected'}</small><div class="card-bottom"><div class="actions"><button class="button ghost small" data-jt-preview ${batch?.files?'':'disabled'}>Preview</button><button class="button primary small" data-jt-apply ${batch?.token?'':'disabled'}>Apply</button></div><div class="actions"><a class="button ghost small" href="/api/jobs/export">Export CSV</a><a class="button ghost small" href="/api/jobs/export?safe=1">Spreadsheet-safe CSV</a></div></div><div id="jt-report">${batch?.report?report(batch.report):''}</div></section><section class="job-card panel"><h3>Import history</h3>${table(['Date','Actor','Inserted','Updated','Unchanged'],history.map(r=>[esc(r.at),esc(r.actor),esc(r.summary.inserted??'—'),esc(r.summary.updated??'—'),esc(r.summary.unchanged??'—')]))}</section></div></div>`;}
+function imports(){return `${hero()}<div class="workspace"><div class="cards"><section class="job-card panel"><h3>CSV / XLSX import</h3><p class="card-desc">Upload one CSV or a workbook with a Jobs sheet. Existing application status, notes, contact, dates and pins are retained.</p><input id="jt-file" type="file" accept=".csv,.tsv,.xlsx" ${saving?'disabled':''}><small>${batch?.name?esc(batch.name):'No file selected'}${batch?.reading?' · Reading…':''}</small><div class="card-bottom"><div class="actions"><button class="button ghost small" data-jt-preview ${batch?.files&&!saving?'':'disabled'}>Preview</button><button class="button primary small" data-jt-apply ${batch?.token&&!saving?'':'disabled'}>Apply</button></div><div class="actions"><a class="button ghost small" href="/api/jobs/export">Export CSV</a><a class="button ghost small" href="/api/jobs/export?safe=1">Spreadsheet-safe CSV</a></div></div><div id="jt-report">${batch?.error?`<p class="error" role="alert">${esc(batch.error)}</p>`:''}${batch?.report?report(batch.report):''}</div></section><section class="job-card panel"><h3>Import history</h3>${table(['Date','Actor','Inserted','Updated','Unchanged'],history.map(r=>[esc(r.at),esc(r.actor),esc(r.summary.inserted??'—'),esc(r.summary.updated??'—'),esc(r.summary.unchanged??'—')]))}</section></div></div>`;}
 function report(r){return `<div class="report"><div class="report-counts"><span>NEW +${r.inserted}</span><span>UPDATE ~${r.updated}</span><span>SAME =${r.unchanged}</span></div><p>${r.committed?'Import completed.':'Preview — data unchanged.'}</p></div>`;}
-async function readFile(f){if(saving)return;const generation=++fileGeneration;batch=null;renderView();if(!f)return;if(f.size>8*1024*1024)throw Error('File exceeds 8 MiB.');let bytes=new Uint8Array(await f.arrayBuffer());if(generation!==fileGeneration||page!=='imports')return;let parts=[];for(let i=0;i<bytes.length;i+=32768)parts.push(String.fromCharCode(...bytes.subarray(i,i+32768)));batch={name:f.name,files:[{name:f.name.toLowerCase().endsWith('.xlsx')?'jobs.xlsx':'jobs.csv',data:btoa(parts.join(''))}]};renderView();}
-async function runImport(apply){if(!batch?.files||saving||(apply&&!batch.token))return;saving=true;let current=batch;if($('#jt-file'))$('#jt-file').disabled=true;try{const r=await api('/api/import/'+(apply?'apply':'preview'),{files:current.files,...(apply?{preview_token:current.token}:{})});if(apply){batch={report:r};await load();history=(await api('/api/import')).history;await enterPage('dashboard');toast(`Imported ${r.inserted}; updated ${r.updated}`)}else{batch={...current,token:r.preview_token,report:r};renderView()}}catch(e){batch={...current,token:null};renderView();toast(e.message)}finally{saving=false;if($('#jt-file'))$('#jt-file').disabled=false}}
+async function readFile(f){
+  if(saving)return;
+  const generation=++fileGeneration;
+  batch=f?{name:f.name,reading:true}:null;renderView();
+  if(!f)return;
+  try{
+    if(!f.size)throw Error('File is empty.');
+    if(f.size>8*1024*1024)throw Error('File exceeds 8 MiB.');
+    const bytes=new Uint8Array(await f.arrayBuffer());
+    if(generation!==fileGeneration||page!=='imports')return;
+    const parts=[];for(let i=0;i<bytes.length;i+=32768)parts.push(String.fromCharCode(...bytes.subarray(i,i+32768)));
+    batch={name:f.name,files:[{name:f.name.toLowerCase().endsWith('.xlsx')?'jobs.xlsx':'jobs.csv',data:btoa(parts.join(''))}]};
+  }catch(e){
+    if(generation!==fileGeneration||page!=='imports')return;
+    batch={name:f.name,error:e.message};
+  }
+  renderView();
+}
+async function runImport(apply){
+  if(!batch?.files||saving||(apply&&!batch.token))return;
+  const current=batch;
+  saving=true;batch={name:current.name,files:current.files};renderView();
+  let result;
+  try{
+    result=await api('/api/import/'+(apply?'apply':'preview'),{files:current.files,...(apply?{preview_token:current.token}:{})});
+    batch=apply?{name:current.name,report:result}:{...batch,token:result.preview_token,report:result};
+  }catch(e){
+    batch={...batch,error:e.message};
+  }finally{
+    saving=false;
+    if(page==='imports')renderView();
+  }
+  if(!apply||!result?.committed)return;
+  try{
+    await load();
+    if(page==='imports'&&batch?.report===result)await enterPage('dashboard');
+    toast(`Imported ${result.inserted}; updated ${result.updated}`);
+  }catch(e){
+    toast('Import saved. Refresh to reload the registry.');
+  }
+}
 function bind(){
   const search=$('#jt-search');if(search)search.oninput=e=>{filters.search=e.target.value;let p=e.target.selectionStart;renderView();$('#jt-search').focus();$('#jt-search').setSelectionRange(p,p)};
   for(const [id,key] of [['jt-direction','direction'],['jt-filter','status'],['jt-sort','sort'],['jt-pinned','pinned']]){let el=$('#'+id);if(el)el.onchange=e=>{filters[key]=key==='pinned'?e.target.checked:e.target.value;renderView()}};
-  let f=$('#jt-file');if(f)f.onchange=e=>readFile(e.target.files[0]).catch(err=>{batch=null;renderView();toast(err.message)});
+  let f=$('#jt-file');if(f)f.onchange=e=>readFile(e.target.files[0]);
   let all=$('#jt-all');if(all)all.onchange=e=>{for(const j of rows())e.target.checked?selected.add(j.id):selected.delete(j.id);renderView()};
   for(const [id,k] of [['jt-bulk-queue','queue'],['jt-bulk-status','status']]){let el=$('#'+id);if(el)el.onchange=e=>bulk(k,e.target.value).catch(err=>toast(err.message))}
   document.querySelectorAll('[data-jt-select]').forEach(el=>el.onchange=()=>{el.checked?selected.add(el.dataset.jtSelect):selected.delete(el.dataset.jtSelect);renderView()});
   document.querySelectorAll('[data-jt-status]').forEach(el=>el.onchange=()=>save(find(el.dataset.jtStatus),{status:el.value}).catch(err=>{toast(err.message);renderView()}));
 }
-Object.assign(NEON_UI,{nav:role=>['dashboard','targets','practice','check','pipeline','due','archive',...(role!=='viewer'?['imports']:[]),...(role==='admin'?['audit']:[])],views:()=>({dashboard:jobs,targets:jobs,practice:jobs,check:jobs,pipeline:jobs,due:jobs,archive:jobs,imports}),tools:()=>canWrite()&&page!=='imports'?'<button class="button primary" data-jt-new>+ Job</button>':'' ,bind,enter:async p=>{selected.clear();filters={direction:'',status:'',sort:'priority',pinned:false,search:''};view=p==='pipeline'?'board':'list';fileGeneration++;if(p==='imports'){batch=null;history=(await api('/api/import')).history}},action:async d=>{if('jtNew'in d)edit(null);else if(d.jtDetail)await detail(find(d.jtDetail));else if(d.jtEdit)edit(find(d.jtEdit));else if(d.jtTrack)edit(find(d.jtTrack),true);else if(d.jtPin){let j=find(d.jtPin);await save(j,{pinned:j.pinned?0:1})}else if(d.jtView){view=d.jtView;renderView()}else if('jtClear'in d){selected.clear();renderView()}else if(d.jtPreview)await runImport(false);else if(d.jtApply)await runImport(true)}});
+Object.assign(NEON_UI,{nav:role=>['dashboard','targets','practice','check','pipeline','due','archive',...(role!=='viewer'?['imports']:[]),...(role==='admin'?['audit']:[])],views:()=>({dashboard:jobs,targets:jobs,practice:jobs,check:jobs,pipeline:jobs,due:jobs,archive:jobs,imports}),tools:()=>canWrite()&&page!=='imports'?'<button class="button primary" data-jt-new>+ Job</button>':'' ,bind,enter:async p=>{selected.clear();filters={direction:'',status:'',sort:'priority',pinned:false,search:''};view=p==='pipeline'?'board':'list';fileGeneration++;if(p==='imports'){batch=null;history=(await api('/api/import')).history}},action:async d=>{if('jtNew'in d)edit(null);else if(d.jtDetail)await detail(find(d.jtDetail));else if(d.jtEdit)edit(find(d.jtEdit));else if(d.jtTrack)edit(find(d.jtTrack),true);else if(d.jtPin){let j=find(d.jtPin);await save(j,{pinned:j.pinned?0:1})}else if(d.jtView){view=d.jtView;renderView()}else if('jtClear'in d){selected.clear();renderView()}else if('jtPreview'in d)await runImport(false);else if('jtApply'in d)await runImport(true)}});
 function brand(){document.querySelectorAll('#root .brand:not([data-jt-brand])').forEach(el=>{el.dataset.jtBrand='1';el.innerHTML='<div class="jt-brand-top"><span class="jt-mark" aria-hidden="true">N<span>/</span></span><span class="jt-wordmark"><strong>NEON<span>//</span></strong><small>JOB TRACKER</small></span></div>';const org=el.nextElementSibling;if(org?.matches('small')&&org.textContent.trim()===NEON_UI.title)org.classList.add('jt-redundant-org');});}
 new MutationObserver(brand).observe(document.getElementById('root'),{childList:true,subtree:true});
 brand();
