@@ -48,6 +48,21 @@ try:
     j=call('/api/state',cookie=v)[1]['jobs'][0];assert j['notes']=='Synthetic note' and j['verification']=='Active'
     assert call('/api/jobs/bulk',{'items':[{'id':j['id'],'rev':j['rev']}],'values':{'status':'Offer'}},e,ec)[0]==200
     assert call('/api/jobs/bulk',{'items':[{'id':j['id'],'rev':j['rev']}],'values':{'status':'Offer'}},e,ec)[0]==409
+    raw=b'%PDF-1.7\nSynthetic CV\n%%EOF\n'
+    attach={'job_id':j['id'],'operation':'attach','expected':None,'filename':'Synthetic CV.pdf','data':base64.b64encode(raw).decode()}
+    assert call('/api/jobs/resume',attach,v,vc)[0]==403
+    assert call('/api/jobs/resume',attach,e,'bad')[0]==403
+    code,result,_=call('/api/jobs/resume',attach,e,ec);assert code==200
+    cv=result['resume'];assert cv['size']==len(raw)
+    assert call('/api/jobs/resume',attach,e,ec)[0]==409
+    download='/api/jobs/resume/download?id='+j['id']+'&attachment='+cv['attachment_id']
+    assert call(download)[0]==401 and call(download,cookie=v)[0]==403
+    code,content,headers=call(download,cookie=e);assert code==200 and content==raw and headers['Content-Disposition'].startswith('attachment;')
+    assert call('/api/state',cookie=v)[1]['resumes']=={}
+    assert call('/api/state',cookie=e)[1]['resumes'][j['id']]==cv
+    remove={'job_id':j['id'],'operation':'remove','expected':cv['attachment_id']}
+    assert call('/api/jobs/resume',remove,e,ec)[0]==200
+    assert call(download,cookie=e)[0]==404
     with db.transaction() as c:db.check_snapshot(c)
 finally:
     s.shutdown();s.server_close();thread.join()

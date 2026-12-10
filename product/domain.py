@@ -3,12 +3,13 @@ import csv, io, json, sys
 from urllib.parse import urlsplit, parse_qs
 from neon_core import db, records, access
 from neon_core.errors import Error
+from . import resumes
 from .fields import FIELDS, SOURCE, LOCAL, QUEUES, STATUSES, DIRECTIONS, value, url_key
 
 
 def snapshot(c, role):
     return {'jobs': db.rows(c,'jobs'), 'queues': QUEUES, 'statuses': STATUSES,
-            'directions': DIRECTIONS, 'today': db.today()}
+            'directions': DIRECTIONS, 'today': db.today(), 'resumes': resumes.snapshot(c, role)}
 
 
 def check_request(table, ident, request_id, values):
@@ -89,6 +90,7 @@ def export_csv(c, safe=False):
 
 
 def handle(h,path,method):
+    if resumes.handle(h,path,method):return True
     if path=='/api/record' and method=='POST':return records.handle(h,sys.modules[__name__])
     if path=='/api/jobs/bulk' and method=='POST':
         payload=h.payload()

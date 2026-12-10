@@ -9,6 +9,7 @@ services:
       dockerfile: core/deploy/Dockerfile
       args:
         PRODUCT_PACKAGE: product
+    command: [python, -m, product.runtime]
     environment:
       NEON_PRODUCT: product.product
     volumes:

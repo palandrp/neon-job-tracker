@@ -27,3 +27,8 @@ coverage/
 *.sqlite3-*
 *.swp
 /core/
+
+# Private application documents
+*.[pP][dD][fF]
+*.[dD][oO][cC][xX]
+*.[dD][oO][cC]

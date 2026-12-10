@@ -15,6 +15,10 @@ docker compose exec app python -m neon_core.cli user you@example.com admin --loc
 
 Open the exact `LOCAL_URL` in `private/settings.env` (default `http://localhost:8080`). To change the port before first start, set `NEON_PORT=8088`; after bootstrap edit `LOCAL_URL`. Local mode uses one container. Admin and editor can edit/import/export; viewer has read-only access to all job and tracking fields. Only admin can access audit and account administration.
 
+## Submitted CV
+
+Open a job, then attach the submitted PDF or DOCX (up to 5 MiB). Admins and editors can download, replace or remove the attachment; viewers cannot access it. One CV per job. SQLite backups include attachments; CSV exports and imports do not.
+
 ## CSV / XLSX
 
 Use [the template](examples/import-template.csv) or a CSV export. Browser: Import / export → select file → Preview → Apply. XLSX requires a worksheet named `Jobs`. CLI accepts arbitrary CSV filenames/stdin:

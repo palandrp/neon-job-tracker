@@ -19,6 +19,8 @@ const trackingFields=['status','applied_at','follow_up','contact','notes','pinne
 let filters={direction:'',status:'',sort:'priority',pinned:false,search:''},selected=new Set(),view='list',batch=null,history=[],fileGeneration=0,detailGeneration=0;
 
 const canWrite=()=>state?.write?.includes('jobs');
+const resumeOf=j=>Object.hasOwn(state.resumes||{},j.id)?state.resumes[j.id]:null;
+const resumeBadge=j=>resumeOf(j)?'<span class="tag jt-cv-badge">CV</span>':'';
 const find=id=>state.jobs.find(j=>j.id===id);
 const active=j=>!['Not applied','Rejected','Withdrawn','Accepted','Paused'].includes(j.status);
 const pending=j=>!['Rejected','Withdrawn','Accepted'].includes(j.status);
@@ -76,10 +78,10 @@ function tools(list,dirs){
 }
 
 function listView(list){
-  return `<div class="table-scroll"><table><thead><tr><th></th><th>COMPANY / ROLE</th><th>QUEUE</th><th class="hide-medium">LOCATION / SENIORITY</th><th class="hide-small">DIFFICULTY</th><th>APPLICATION</th><th class="hide-small">DUE</th><th>ACTIONS</th></tr></thead><tbody>${list.map(j=>`<tr><td>${checkbox(j)}</td><td class="role-cell"><div class="company">${esc(j.company)}</div><button class="job-title" data-jt-detail="${attr(j.id)}">${esc(j.title)}</button><div class="job-region">${esc(j.direction||'')}</div><div class="job-region salary-line" title="${esc(j.salary||'Compensation not listed')}">${esc(j.salary||'Compensation not listed')}</div></td><td>${queueTag(j)}</td><td class="hide-medium"><div>${esc(j.remote||j.region||'Location not specified')}</div><div class="job-region">${esc(j.seniority||'')}</div></td><td class="hide-small">${difficulty(j)}</td><td>${statusControl(j)}</td><td class="hide-small"><div>Deadline ${dateTag(j.deadline)}</div><div>Follow-up ${dateTag(j.follow_up)}</div></td><td><div class="actions">${pin(j)}${details(j)}</div></td></tr>`).join('')}</tbody></table></div>`;
+  return `<div class="table-scroll"><table><thead><tr><th></th><th>COMPANY / ROLE</th><th>QUEUE</th><th class="hide-medium">LOCATION / SENIORITY</th><th class="hide-small">DIFFICULTY</th><th>APPLICATION</th><th class="hide-small">DUE</th><th>ACTIONS</th></tr></thead><tbody>${list.map(j=>`<tr><td>${checkbox(j)}</td><td class="role-cell"><div class="company">${esc(j.company)} ${resumeBadge(j)}</div><button class="job-title" data-jt-detail="${attr(j.id)}">${esc(j.title)}</button><div class="job-region">${esc(j.direction||'')}</div><div class="job-region salary-line" title="${esc(j.salary||'Compensation not listed')}">${esc(j.salary||'Compensation not listed')}</div></td><td>${queueTag(j)}</td><td class="hide-medium"><div>${esc(j.remote||j.region||'Location not specified')}</div><div class="job-region">${esc(j.seniority||'')}</div></td><td class="hide-small">${difficulty(j)}</td><td>${statusControl(j)}</td><td class="hide-small"><div>Deadline ${dateTag(j.deadline)}</div><div>Follow-up ${dateTag(j.follow_up)}</div></td><td><div class="actions">${pin(j)}${details(j)}</div></td></tr>`).join('')}</tbody></table></div>`;
 }
 function card(j){
-  return `<article class="job-card"><div class="card-top">${checkbox(j)}<div class="company">${esc(j.company)}</div><div class="spacer"></div>${pin(j)}</div><button class="job-title" data-jt-detail="${attr(j.id)}">${esc(j.title)}</button><div class="card-tags">${queueTag(j)}<span class="tag">${esc(j.seniority||'—')}</span></div><div class="job-region">${esc(j.remote||j.region||'Location not specified')}</div><div class="card-desc">${esc(j.technology||j.assessment||'Technologies not specified')}</div><div class="card-info"><span>${esc(j.salary||'Compensation not listed')}</span>${difficulty(j)}</div><div class="card-info"><span>Deadline ${dateTag(j.deadline)}</span><span>Follow-up ${dateTag(j.follow_up)}</span></div><div class="card-bottom">${statusControl(j)}<div class="actions">${link(j.url,'Apply ↗','apply')}<button class="icon-btn" data-jt-detail="${attr(j.id)}" aria-label="Details">›</button></div></div></article>`;
+  return `<article class="job-card"><div class="card-top">${checkbox(j)}<div class="company">${esc(j.company)} ${resumeBadge(j)}</div><div class="spacer"></div>${pin(j)}</div><button class="job-title" data-jt-detail="${attr(j.id)}">${esc(j.title)}</button><div class="card-tags">${queueTag(j)}<span class="tag">${esc(j.seniority||'—')}</span></div><div class="job-region">${esc(j.remote||j.region||'Location not specified')}</div><div class="card-desc">${esc(j.technology||j.assessment||'Technologies not specified')}</div><div class="card-info"><span>${esc(j.salary||'Compensation not listed')}</span>${difficulty(j)}</div><div class="card-info"><span>Deadline ${dateTag(j.deadline)}</span><span>Follow-up ${dateTag(j.follow_up)}</span></div><div class="card-bottom">${statusControl(j)}<div class="actions">${link(j.url,'Apply ↗','apply')}<button class="icon-btn" data-jt-detail="${attr(j.id)}" aria-label="Details">›</button></div></div></article>`;
 }
 function cards(list){return `<div class="cards">${list.map(card).join('')||empty('No matching jobs.')}</div>`;}
 function board(list){
@@ -107,7 +109,46 @@ function field(k,j){
 async function refresh(){await load();selected=new Set([...selected].filter(id=>find(id)));render();}
 async function save(j,values){await api('/api/record',{table:'jobs',...(j?{id:j.id,rev:j.rev}:{}),request_id:crypto.randomUUID(),values});await refresh();}
 function edit(j,tracking=false){if(!canWrite())return;let fs=tracking?trackingFields:sourceFields;showModal(`<div class="row"><h2>${tracking?'Track application':j?'Edit job':'New job'}</h2><button data-close>Close</button></div><form id="jt-edit"><div class="formgrid">${fs.map(k=>field(k,j||{queue:'Check first',status:'Not applied'})).join('')}</div><p class="error" id="jt-error"></p><button class="primary">Save</button></form>`);$('#jt-edit').onsubmit=async e=>{e.preventDefault();if(saving)return;saving=true;let f=e.currentTarget;try{await save(j,Object.fromEntries(new FormData(f)));modal.close();toast('Job saved')}catch(err){$('#jt-error').textContent=err.message}finally{saving=false}}}
-async function detail(j){const generation=++detailGeneration;showModal(`<div class="row"><h2>${esc(j.company)} · ${esc(j.title)}</h2><button data-close>Close</button></div><div class="tools">${link(j.url,'Apply ↗','button ghost small')}${canWrite()?`<button data-jt-edit="${attr(j.id)}" class="button ghost small">Edit listing</button><button class="button primary small" data-jt-track="${attr(j.id)}">Track application</button>`:''}${link(j.verification_url,'Verification source ↗','button ghost small')}</div><dl class="jt-details">${[...sourceFields,...trackingFields].filter(k=>k!=='url').map(k=>`<dt>${esc(labels[k])}</dt><dd>${k==='verification_url'||k==='extra_source'?link(j[k],j[k],'')||esc(j[k]||'—'):esc(j[k]??'—')}</dd>`).join('')}</dl>${state.role==='admin'?'<h3>Activity</h3><div id="jt-history">Loading…</div>':''}`);if(state.role==='admin')try{let a=await api('/api/jobs/history?id='+encodeURIComponent(j.id));if(generation===detailGeneration&&$('#jt-history'))$('#jt-history').innerHTML=a.map(r=>`<details><summary>${esc(r.at)} · ${esc(r.action)}</summary><pre>${esc(JSON.stringify({before:r.before_json?JSON.parse(r.before_json):null,after:r.after_json?JSON.parse(r.after_json):null},null,2))}</pre></details>`).join('')||'No events.'}catch(e){if(generation===detailGeneration&&$('#jt-history'))$('#jt-history').textContent=e.message}}
+function resumeSection(j){
+  if(!canWrite())return '';
+  const cv=resumeOf(j);
+  const url=cv?'/api/jobs/resume/download?'+new URLSearchParams({id:j.id,attachment:cv.attachment_id}):'';
+  return `<section class="jt-resume" aria-label="Submitted CV"><h3>Submitted CV</h3>${cv?`<div class="jt-resume-file"><a href="${attr(url)}" download>${esc(cv.filename)}</a><small>${Math.ceil(cv.size/1024)} KiB · ${esc(cv.uploaded_at.slice(0,10))} UTC</small></div>`:'<p class="muted">No CV attached.</p>'}<form id="jt-resume-form"><label for="jt-resume-file">${cv?'Replace CV':'Attach CV'} · PDF / DOCX · max 5 MiB</label><div class="jt-resume-controls"><input id="jt-resume-file" type="file" accept=".pdf,.docx" required><button class="button primary small" type="submit">${cv?'Replace':'Attach'}</button>${cv?'<button type="button" class="button ghost small" id="jt-resume-remove">Remove</button>':''}</div><p class="error" id="jt-resume-error" role="alert"></p></form></section>`;
+}
+function bindResume(j){
+  const form=$('#jt-resume-form');if(!form)return;
+  const cv=resumeOf(j),input=$('#jt-resume-file'),error=$('#jt-resume-error');
+  async function submit(operation){
+    if(saving)return;
+    if(operation==='remove'&&!window.confirm('Remove the attached CV?'))return;
+    const file=input.files[0];
+    if(operation==='attach'&&(!file||!file.size||file.size>5*1024*1024||!/\.(pdf|docx)$/i.test(file.name))){error.textContent='Choose a nonempty PDF or DOCX up to 5 MiB.';return;}
+    saving=true;error.textContent='';const controls=[...form.querySelectorAll('input,button')];controls.forEach(x=>x.disabled=true);
+    let result;
+    try{
+      const payload={job_id:j.id,operation,expected:cv?.attachment_id??null};
+      if(operation==='attach'){
+        const bytes=new Uint8Array(await file.arrayBuffer()),parts=[];
+        for(let i=0;i<bytes.length;i+=32768)parts.push(String.fromCharCode(...bytes.subarray(i,i+32768)));
+        Object.assign(payload,{filename:file.name,data:btoa(parts.join(''))});
+      }
+      result=await api('/api/jobs/resume',payload);
+    }catch(e){error.textContent=e.message;}
+    finally{saving=false;controls.forEach(x=>x.disabled=false);}
+    if(!result)return;
+    // Reflect committed metadata even if refreshing the full registry fails.
+    state.resumes={...state.resumes,[j.id]:result.resume};
+    if(!result.resume)delete state.resumes[j.id];
+    try{
+      renderView();
+      if(modal.open&&form.isConnected)await detail(find(j.id)||j);
+      toast(operation==='remove'?'CV removed':'CV attached');
+    }catch(e){toast('CV change saved. Refresh the registry.');}
+  }
+  form.onsubmit=e=>{e.preventDefault();submit('attach');};
+  const remove=$('#jt-resume-remove');if(remove)remove.onclick=()=>submit('remove');
+}
+async function detail(j){const generation=++detailGeneration;showModal(`<div class="row"><h2>${esc(j.company)} · ${esc(j.title)}</h2><button data-close>Close</button></div><div class="tools">${link(j.url,'Apply ↗','button ghost small')}${canWrite()?`<button data-jt-edit="${attr(j.id)}" class="button ghost small">Edit listing</button><button class="button primary small" data-jt-track="${attr(j.id)}">Track application</button>`:''}${link(j.verification_url,'Verification source ↗','button ghost small')}</div>${resumeSection(j)}<dl class="jt-details">${[...sourceFields,...trackingFields].filter(k=>k!=='url').map(k=>`<dt>${esc(labels[k])}</dt><dd>${k==='verification_url'||k==='extra_source'?link(j[k],j[k],'')||esc(j[k]||'—'):esc(j[k]??'—')}</dd>`).join('')}</dl>${state.role==='admin'?'<h3>Activity</h3><div id="jt-history">Loading…</div>':''}`);bindResume(j);if(state.role==='admin')try{let a=await api('/api/jobs/history?id='+encodeURIComponent(j.id));if(generation===detailGeneration&&$('#jt-history'))$('#jt-history').innerHTML=a.map(r=>`<details><summary>${esc(r.at)} · ${esc(r.action)}</summary><pre>${esc(JSON.stringify({before:r.before_json?JSON.parse(r.before_json):null,after:r.after_json?JSON.parse(r.after_json):null},null,2))}</pre></details>`).join('')||'No events.'}catch(e){if(generation===detailGeneration&&$('#jt-history'))$('#jt-history').textContent=e.message}}
 async function bulk(field,value){if(!value||!selected.size)return;const items=[...selected].map(id=>find(id)).filter(Boolean).map(j=>({id:j.id,rev:j.rev}));await api('/api/jobs/bulk',{items,values:{[field]:value}});selected.clear();await refresh();toast('Jobs updated');}
 function imports(){return `${hero()}<div class="workspace"><div class="cards"><section class="job-card panel"><h3>CSV / XLSX import</h3><p class="card-desc">Upload one CSV or a workbook with a Jobs sheet. Existing application status, notes, contact, dates and pins are retained.</p><input id="jt-file" type="file" accept=".csv,.tsv,.xlsx" ${saving?'disabled':''}><small>${batch?.name?esc(batch.name):'No file selected'}${batch?.reading?' · Reading…':''}</small><div class="card-bottom"><div class="actions"><button class="button ghost small" data-jt-preview ${batch?.files&&!saving?'':'disabled'}>Preview</button><button class="button primary small" data-jt-apply ${batch?.token&&!saving?'':'disabled'}>Apply</button></div><div class="actions"><a class="button ghost small" href="/api/jobs/export">Export CSV</a><a class="button ghost small" href="/api/jobs/export?safe=1">Spreadsheet-safe CSV</a></div></div><div id="jt-report">${batch?.error?`<p class="error" role="alert">${esc(batch.error)}</p>`:''}${batch?.report?report(batch.report):''}</div></section><section class="job-card panel"><h3>Import history</h3>${table(['Date','Actor','Inserted','Updated','Unchanged'],history.map(r=>[esc(r.at),esc(r.actor),esc(r.summary.inserted??'—'),esc(r.summary.updated??'—'),esc(r.summary.unchanged??'—')]))}</section></div></div>`;}
 function report(r){return `<div class="report"><div class="report-counts"><span>NEW +${r.inserted}</span><span>UPDATE ~${r.updated}</span><span>SAME =${r.unchanged}</span></div><p>${r.committed?'Import completed.':'Preview — data unchanged.'}</p></div>`;}
